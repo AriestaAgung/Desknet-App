@@ -79,7 +79,8 @@ private struct AppFilterIcon: View {
             return image
         }
         guard let pid = row?.pid, let bundleID = row?.bundleID,
-              let app = NSRunningApplication(processIdentifier: pid), app.bundleIdentifier == bundleID else { return nil }
+            let app = NSRunningApplication(processIdentifier: pid), app.bundleIdentifier == bundleID
+        else { return nil }
         return app.icon
     }
 
