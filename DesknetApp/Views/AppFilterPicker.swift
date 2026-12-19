@@ -24,7 +24,7 @@ struct AppFilterPicker: View {
                     .foregroundColor(.secondary)
             }
             .padding(.horizontal, 8)
-            .padding(.vertical, 8)
+            .padding(.vertical, 6)
             .background(DesknetPalette.controlBackground)
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .contentShape(Rectangle())
@@ -72,9 +72,12 @@ struct AppFilterPicker: View {
 
 private struct AppFilterIcon: View {
     let row: AppRow?
-    var size: CGFloat = 16
+    var size: CGFloat = 20
 
     private var artwork: NSImage? {
+        if let url = row?.iconURL, let image = NSImage(contentsOf: url) {
+            return image
+        }
         guard let pid = row?.pid, let bundleID = row?.bundleID,
               let app = NSRunningApplication(processIdentifier: pid), app.bundleIdentifier == bundleID else { return nil }
         return app.icon
@@ -88,10 +91,13 @@ private struct AppFilterIcon: View {
                     .scaledToFit()
             } else {
                 Image(systemName: row?.pid == nil ? "square.stack" : "app")
-                    .font(.system(size: size, weight: .medium))
+                    .font(.system(size: size * (row?.pid == nil ? 0.80 : 0.58), weight: .medium))
+                    .frame(width: size, height: size)
+                    .background(row?.pid == nil ? Color.clear : Color.secondary.opacity(0.18))
             }
         }
         .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.23, style: .continuous))
         .accessibilityHidden(true)
     }
 }
@@ -104,7 +110,7 @@ private struct AppRowView: View {
     var body: some View {
         Button(action: onTap) {
             HStack(spacing: 10) {
-                AppFilterIcon(row: row, size: 20)
+                AppFilterIcon(row: row, size: 24)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.title)
                         .font(.system(size: 14, weight: .semibold))

@@ -24,6 +24,7 @@ struct AppRow: Identifiable, Equatable {
     let subtitle: String
     let isLive: Bool
     var bundleID: String? = nil
+    var iconURL: URL? = nil
 
     var id: String { Self.id(for: pid) }
 

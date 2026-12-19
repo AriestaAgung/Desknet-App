@@ -68,7 +68,7 @@ final class MonitorViewModel {
         rows += apps.map { app in
             AppRow(
                 pid: app.pid, title: app.name, subtitle: subtitle(for: app),
-                isLive: connectedPIDs.contains(app.pid), bundleID: app.bundleID
+                isLive: connectedPIDs.contains(app.pid), bundleID: app.bundleID, iconURL: app.iconURL
             )
         }
         if let pid = selectedPID, !apps.contains(where: { $0.pid == pid }) {
