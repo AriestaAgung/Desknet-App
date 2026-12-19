@@ -1,31 +1,5 @@
-import Combine
 import Darwin
 import Foundation
-
-/// An app Xcode is running: a Mac app from Xcode's build products, or a Mac or
-/// Simulator app under a debugger.
-/// ponytail: real iOS devices aren't listed; their processes aren't in this Mac's process table.
-struct RunningApp: Identifiable, Hashable, Sendable {
-    enum Platform: Hashable, Sendable {
-        case mac
-        case simulator(deviceName: String)
-    }
-
-    let pid: pid_t
-    let name: String
-    let bundleID: String?
-    let platform: Platform
-    let isDebugged: Bool
-
-    var id: pid_t { pid }
-
-    var platformText: String {
-        switch platform {
-        case .mac: return "My Mac"
-        case let .simulator(deviceName): return deviceName
-        }
-    }
-}
 
 enum RunningAppScanner {
     struct Match: Equatable {
@@ -46,7 +20,8 @@ enum RunningAppScanner {
         guard bundle.pathExtension == "app" else { return nil }
 
         if path.contains("/data/Containers/Bundle/Application/"),
-           let devices = path.range(of: "/CoreSimulator/Devices/") {
+            let devices = path.range(of: "/CoreSimulator/Devices/")
+        {
             // Xcode runs Simulator apps under its debugger; untraced ones were opened from the home screen.
             guard isTraced else { return nil }
             let udid = path[devices.upperBound...].prefix { $0 != "/" }
@@ -67,7 +42,7 @@ enum RunningAppScanner {
         size = procs.count * MemoryLayout<kinfo_proc>.stride
         guard sysctl(&mib, 4, &procs, &size, nil, 0) == 0 else { return [] }
 
-        var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4) // PROC_PIDPATHINFO_MAXSIZE
+        var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)  // PROC_PIDPATHINFO_MAXSIZE
         var apps: [RunningApp] = []
         for proc in procs.prefix(size / MemoryLayout<kinfo_proc>.stride) {
             let pid = proc.kp_proc.p_pid
@@ -76,56 +51,48 @@ enum RunningAppScanner {
             guard let match = classify(path: String(cString: buffer), isTraced: isTraced) else { continue }
 
             let info = Bundle(url: match.bundleURL)?.infoDictionary
-            let name = info?["CFBundleDisplayName"] as? String
+            let name =
+                info?["CFBundleDisplayName"] as? String
                 ?? info?["CFBundleName"] as? String
                 ?? match.bundleURL.deletingPathExtension().lastPathComponent
-            let platform = match.simulatorUDID.map { RunningApp.Platform.simulator(deviceName: simulatorName($0)) } ?? .mac
-            apps.append(RunningApp(
-                pid: pid, name: name, bundleID: info?["CFBundleIdentifier"] as? String,
-                platform: platform, isDebugged: isTraced
-            ))
+            let platform =
+                match.simulatorUDID.map { RunningApp.Platform.simulator(deviceName: simulatorName($0)) } ?? .mac
+            let iconURL = match.simulatorUDID == nil ? nil : simulatorIconURL(in: match.bundleURL, info: info ?? [:])
+            apps.append(
+                RunningApp(
+                    pid: pid, name: name, bundleID: info?["CFBundleIdentifier"] as? String,
+                    platform: platform, isDebugged: isTraced, iconURL: iconURL
+                ))
         }
         return apps.sorted { ($0.name, $0.pid) < ($1.name, $1.pid) }
+    }
+
+    /// Simulator apps aren't registered as macOS running apps. Use the primary icon exported in the bundle.
+    static func simulatorIconURL(in bundleURL: URL, info: [String: Any]) -> URL? {
+        let iconFiles =
+            ["CFBundleIcons", "CFBundleIcons~ipad"].flatMap { key -> [String] in
+                let icons = info[key] as? [String: Any]
+                let primary = icons?["CFBundlePrimaryIcon"] as? [String: Any]
+                return primary?["CFBundleIconFiles"] as? [String] ?? []
+            } + (info["CFBundleIconFiles"] as? [String] ?? [])
+
+        for name in iconFiles where !name.isEmpty && !name.contains("/") {
+            let stem = name.hasSuffix(".png") ? String(name.dropLast(4)) : name
+            let suffixes = ["", "@3x", "@2x", "@2x~ipad", "~ipad"]
+            for suffix in suffixes {
+                let url = bundleURL.appendingPathComponent("\(stem)\(suffix).png")
+                var isDirectory: ObjCBool = false
+                if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), !isDirectory.boolValue {
+                    return url
+                }
+            }
+        }
+        return nil
     }
 
     private static func simulatorName(_ udid: String) -> String {
         let plist = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Developer/CoreSimulator/Devices/\(udid)/device.plist")
         return NSDictionary(contentsOf: plist)?["name"] as? String ?? "Simulator"
-    }
-}
-
-/// Keeps the list of Xcode-run apps current.
-/// ponytail: rescans every two seconds; switch to kqueue process events if the scan ever shows up in Instruments.
-@MainActor
-final class RunningAppsMonitor: ObservableObject {
-    @Published private(set) var apps: [RunningApp] = []
-    /// Polled with the apps, so installing or removing from the Hook menu shows within 2 seconds.
-    @Published private(set) var isHookInstalled = true
-    private var timer: Timer?
-
-    func start() {
-        guard timer == nil else { return }
-        refresh()
-        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.refresh() }
-        }
-    }
-
-    private func refresh() {
-        Task.detached(priority: .utility) { [weak self] in
-            let apps = RunningAppScanner.scan()
-            let isHookInstalled = DesknetHookInstaller.isInstalled
-            await self?.update(apps, isHookInstalled: isHookInstalled)
-        }
-    }
-
-    private func update(_ apps: [RunningApp], isHookInstalled: Bool) {
-        if self.apps != apps {
-            self.apps = apps
-        }
-        if self.isHookInstalled != isHookInstalled {
-            self.isHookInstalled = isHookInstalled
-        }
     }
 }
