@@ -57,13 +57,37 @@ enum RunningAppScanner {
                 ?? match.bundleURL.deletingPathExtension().lastPathComponent
             let platform =
                 match.simulatorUDID.map { RunningApp.Platform.simulator(deviceName: simulatorName($0)) } ?? .mac
+            let iconURL = match.simulatorUDID == nil ? nil : simulatorIconURL(in: match.bundleURL, info: info ?? [:])
             apps.append(
                 RunningApp(
                     pid: pid, name: name, bundleID: info?["CFBundleIdentifier"] as? String,
-                    platform: platform, isDebugged: isTraced
+                    platform: platform, isDebugged: isTraced, iconURL: iconURL
                 ))
         }
         return apps.sorted { ($0.name, $0.pid) < ($1.name, $1.pid) }
+    }
+
+    /// Simulator apps aren't registered as macOS running apps. Use the primary icon exported in the bundle.
+    static func simulatorIconURL(in bundleURL: URL, info: [String: Any]) -> URL? {
+        let iconFiles =
+            ["CFBundleIcons", "CFBundleIcons~ipad"].flatMap { key -> [String] in
+                let icons = info[key] as? [String: Any]
+                let primary = icons?["CFBundlePrimaryIcon"] as? [String: Any]
+                return primary?["CFBundleIconFiles"] as? [String] ?? []
+            } + (info["CFBundleIconFiles"] as? [String] ?? [])
+
+        for name in iconFiles where !name.isEmpty && !name.contains("/") {
+            let stem = name.hasSuffix(".png") ? String(name.dropLast(4)) : name
+            let suffixes = ["", "@3x", "@2x", "@2x~ipad", "~ipad"]
+            for suffix in suffixes {
+                let url = bundleURL.appendingPathComponent("\(stem)\(suffix).png")
+                var isDirectory: ObjCBool = false
+                if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), !isDirectory.boolValue {
+                    return url
+                }
+            }
+        }
+        return nil
     }
 
     private static func simulatorName(_ udid: String) -> String {

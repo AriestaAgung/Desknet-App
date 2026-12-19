@@ -14,6 +14,7 @@ struct RunningApp: Identifiable, Hashable, Sendable {
     let bundleID: String?
     let platform: Platform
     let isDebugged: Bool
+    var iconURL: URL? = nil
 
     var id: pid_t { pid }
 

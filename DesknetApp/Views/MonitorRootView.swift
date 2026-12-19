@@ -1,24 +1,26 @@
 import SwiftUI
 
-/// Desknet's macOS monitor: header, apps column, request list, details.
+/// Desknet's macOS monitor: header, request list with app filter, and details.
 struct MonitorRootView: View {
     @Bindable var viewModel: MonitorViewModel
 
     var body: some View {
         VStack(spacing: 0) {
-            HeaderView(countText: viewModel.requestCountText, onClear: viewModel.clear)
+            HeaderView(
+                countText: viewModel.requestCountText,
+                showsHookWarning: !viewModel.isHookInstalled,
+                onClear: viewModel.clear
+            )
             Divider()
             HSplitView {
-                AppsSidebarView(
-                    rows: viewModel.appRows,
-                    selectedID: viewModel.selectedAppRowID,
-                    hasRunningApps: viewModel.hasRunningApps,
-                    showsHookWarning: !viewModel.isHookInstalled,
-                    onSelect: viewModel.select(pid:)
-                )
-                .frame(minWidth: 200, idealWidth: 240, maxWidth: 320)
                 RequestListView(
                     query: $viewModel.query,
+                    appFilter: AppFilterPicker(
+                        rows: viewModel.appRows,
+                        selectedID: viewModel.selectedAppRowID,
+                        hasRunningApps: viewModel.hasRunningApps,
+                        onSelect: viewModel.select(pid:)
+                    ),
                     rows: viewModel.requestRows,
                     selectedID: viewModel.selectedEntryID,
                     onSelect: viewModel.select(entry:)

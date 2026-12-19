@@ -1,18 +1,22 @@
 import SwiftUI
 
-/// Middle column: search plus the request list, newest first.
+/// App filter, search, and requests, newest first.
 struct RequestListView: View {
     @Binding var query: String
+    let appFilter: AppFilterPicker
     let rows: [RequestRow]
     let selectedID: UUID?
     let onSelect: (UUID) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
-            SearchField(placeholder: "Search requests...", text: $query, accessibilityLabel: "Search requests")
-                .padding(.horizontal, 14)
-                .padding(.top, 14)
-                .padding(.bottom, 12)
+            HStack(spacing: 8) {
+                appFilter
+                SearchField(placeholder: "Search requests...", text: $query, accessibilityLabel: "Search requests")
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 14)
+            .padding(.bottom, 12)
 
             ScrollView {
                 LazyVStack(spacing: 8) {
