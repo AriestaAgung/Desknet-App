@@ -17,12 +17,13 @@ enum DetailSection: Int, CaseIterable, Hashable {
     }
 }
 
-/// One row in the apps column. `pid == nil` is the "All apps" row.
+/// One row in the app filter. `pid == nil` is the "All apps" row.
 struct AppRow: Identifiable, Equatable {
     let pid: pid_t?
     let title: String
     let subtitle: String
     let isLive: Bool
+    var bundleID: String? = nil
 
     var id: String { Self.id(for: pid) }
 

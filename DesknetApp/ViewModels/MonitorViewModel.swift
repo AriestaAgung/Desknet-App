@@ -10,7 +10,7 @@ final class MonitorViewModel {
     var query = "" {
         didSet { applyFilterAndSelection() }
     }
-    /// App picked in the apps column; nil shows every app's requests.
+    /// App picked in the filter; nil shows every app's requests.
     /// ponytail: keyed by PID, so a relaunch from Xcode is a new row to pick.
     private(set) var selectedPID: pid_t?
     private(set) var selectedEntryID: UUID?
@@ -66,7 +66,10 @@ final class MonitorViewModel {
         let apps = runningApps.apps
         var rows = [AppRow(pid: nil, title: "All apps", subtitle: "\(totalCount) requests", isLive: !connectedPIDs.isEmpty)]
         rows += apps.map { app in
-            AppRow(pid: app.pid, title: app.name, subtitle: subtitle(for: app), isLive: connectedPIDs.contains(app.pid))
+            AppRow(
+                pid: app.pid, title: app.name, subtitle: subtitle(for: app),
+                isLive: connectedPIDs.contains(app.pid), bundleID: app.bundleID
+            )
         }
         if let pid = selectedPID, !apps.contains(where: { $0.pid == pid }) {
             rows.append(AppRow(pid: pid, title: "Ended app",
@@ -88,7 +91,6 @@ final class MonitorViewModel {
     func select(pid: pid_t?) {
         guard pid != selectedPID else { return }
         selectedPID = pid
-        selectedEntryID = nil
         reload()
     }
 
